@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Repository - Code Connect</title>
+    <link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+    <div class="navbar">
+        <div class="nav-container">
+            <div class="nav-brand">
+                <h2>🚀 Code Connect</h2>
+            </div>
+            <div class="nav-menu">
+                <a href="dashboard.html" class="btn btn-secondary btn-sm">← Dashboard</a>
+                <button onclick="logout()" class="btn btn-secondary btn-sm">Logout</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <div id="message" class="message" style="display: none;"></div>
+
+        <!-- Repository Info -->
+        <div class="section" id="repoInfo">
+            <div class="loading">Loading repository...</div>
+        </div>
+
+        <!-- Upload File Section (Owner Only) -->
+        <div class="section" id="uploadSection" style="display: none;">
+            <h2>📤 Upload File</h2>
+            <form id="uploadForm">
+                <div class="form-group">
+                    <label for="fileInput">Choose File (Max 50MB)</label>
+                    <input type="file" id="fileInput" required>
+                    <small>All file types accepted. Uploading same filename will create a new version.</small>
+                </div>
+                <button type="submit" class="btn btn-primary" id="uploadBtn">Upload File</button>
+            </form>
+        </div>
+
+        <!-- Share Link Section (Owner Only - Private Repos) -->
+        <div class="section" id="shareSection" style="display: none;">
+            <h2>🔗 Share Repository</h2>
+            <p>Generate a secure share link to allow others to view and download files from this private repository.</p>
+            <div id="shareLinkContainer">
+                <button onclick="generateShareLink()" class="btn btn-primary" id="generateBtn">Generate Share Link</button>
+            </div>
+        </div>
+
+        <!-- Files List -->
+        <div class="section">
+            <div class="section-header">
+                <h2>📁 Files</h2>
+                <button onclick="loadFiles()" class="btn btn-secondary btn-sm">🔄 Refresh</button>
+            </div>
+            <div id="loadingFiles" class="loading" style="display: none;">Loading files...</div>
+            <div id="filesList"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = 'http://localhost:5000/api';
+        const urlParams = new URLSearchParams(window.location.search);
+        const repoId = urlParams.get('repoId');
+        const shareToken = urlParams.get('token');
+        
+        let token = localStorage.getItem('token');
+        let isSharedView = false;
+        let isOwner = false;
+        let currentRepo = null;
+
+        // Check if shared view (no auth token but has share token)
+        if (shareToken && !token) {
+            isSharedView = true;
+        }
+
+        if (!repoId) {
+            alert('Invalid repository');
+            window.location.href = 'dashboard.html';
+        }
+
+        // Load repository and files
+        loadRepository();
+        loadFiles();
+
+        // Load repository details
+        async function loadRepository() {
+            const repoInfoDiv = document.getElementById('repoInfo');
+
+            try {
+                let url = `${API_URL}/repos/${repoId}`;
+                let headers = {};
+
+                if (isSharedView) {
+                    url = `${API_URL}/shared/repos/${repoId}?token=${shareToken}`;
+                } else {
+                    headers['Authorization'] = `Bearer ${token}`;
+                }
+
+                const response = await fetch(url, { headers });
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    currentRepo = data.data;
+                    isOwner = data.data.isOwner || false;
+                    displayRepoInfo(data.data);
+                    
+                    // Show upload and share sections for owner
+                    if (isOwner && !isSharedView) {
+                        document.getElementById('uploadSection').style.display = 'block';
+                        if (data.data.visibility === 'private') {
+                            document.getElementById('shareSection').style.display = 'block';
+                        }
+                    }
+                } else {
+                    repoInfoDiv.innerHTML = `<p class="error">${data.message || 'Failed to load repository'}</p>`;
+                }
+            } catch (error) {
+                console.error('Load repo error:', error);
+                repoInfoDiv.innerHTML = '<p class="error">Network error. Please check server.</p>';
+            }
+        }
+
+        // Display repository info
+        function displayRepoInfo(repo) {
+            const repoInfoDiv = document.getElementById('repoInfo');
+            const sharedBadge = isSharedView ? '<span class="badge badge-info">Shared View</span>' : '';
+            const editButton = (isOwner && !isSharedView) ? `<button onclick="editRepository()" class="btn btn-secondary btn-sm">✏️ Edit Repository</button>` : '';
+            
+            repoInfoDiv.innerHTML = `
+                <div class="repo-detail">
+                    <div class="repo-header">
+                        <h1>${repo.repo_name}</h1>
+                        <div>
+                            <span class="badge badge-${repo.visibility}">${repo.visibility}</span>
+                            ${sharedBadge}
+                            ${editButton}
+                        </div>
+                    </div>
+                    <p class="repo-description">${repo.description || 'No description'}</p>
+                    <div class="repo-meta">
+                        <span>👤 Owner: ${repo.owner_name || 'N/A'}</span>
+                        <span>📁 Files: ${repo.file_count || 0}</span>
+                        <span>📅 Created: ${new Date(repo.created_at).toLocaleDateString()}</span>
+                    </div>
+                </div>
+            `;
+        }
+
+        // Upload file form handler
+        document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+
+            if (!file) {
+                showMessage('Please select a file', 'error');
+                return;
+            }
+
+            if (file.size > 52428800) { // 50MB
+                showMessage('File size exceeds 50MB limit', 'error');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('file', file);
+
+            const uploadBtn = document.getElementById('uploadBtn');
+            uploadBtn.disabled = true;
+            uploadBtn.textContent = 'Uploading...';
+
+            try {
+                const response = await fetch(`${API_URL}/repos/${repoId}/files/upload`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: formData
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showMessage(data.message, 'success');
+                    fileInput.value = '';
+                    loadFiles();
+                    loadRepository(); // Refresh file count
+                } else {
+                    showMessage(data.message || 'Failed to upload file', 'error');
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                showMessage('Network error. Please try again.', 'error');
+            } finally {
+                uploadBtn.disabled = false;
+                uploadBtn.textContent = 'Upload File';
+            }
+        });
+
+        // Load files
+        async function loadFiles() {
+            const loadingDiv = document.getElementById('loadingFiles');
+            const filesListDiv = document.getElementById('filesList');
+
+            loadingDiv.style.display = 'block';
+            filesListDiv.innerHTML = '';
+
+            try {
+                let url = `${API_URL}/repos/${repoId}/files`;
+                let headers = {};
+
+                if (isSharedView) {
+                    url = `${API_URL}/shared/repos/${repoId}/files?token=${shareToken}`;
+                } else {
+                    headers['Authorization'] = `Bearer ${token}`;
+                }
+
+                const response = await fetch(url, { headers });
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    displayFiles(data.data, data.isOwner);
+                } else {
+                    filesListDiv.innerHTML = '<p class="no-data">Failed to load files</p>';
+                }
+            } catch (error) {
+                console.error('Load files error:', error);
+                filesListDiv.innerHTML = '<p class="no-data">Network error. Please check server.</p>';
+            } finally {
+                loadingDiv.style.display = 'none';
+            }
+        }
+
+        // Display files
+        function displayFiles(files, ownerFlag) {
+            const filesListDiv = document.getElementById('filesList');
+
+            if (files.length === 0) {
+                filesListDiv.innerHTML = '<p class="no-data">No files uploaded yet.</p>';
+                return;
+            }
+
+            filesListDiv.innerHTML = `
+                <table class="files-table">
+                    <thead>
+                        <tr>
+                            <th>Filename</th>
+                            <th>Size</th>
+                            <th>Version</th>
+                            <th>Uploaded By</th>
+                            <th>Date</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${files.map(file => `
+                            <tr>
+                                <td><strong>${file.original_filename}</strong></td>
+                                <td>${formatFileSize(file.file_size)}</td>
+                                <td>v${file.version} ${file.version_count > 1 ? `(${file.version_count} total)` : ''}</td>
+                                <td>${file.uploaded_by_name}</td>
+                                <td>${new Date(file.created_at).toLocaleString()}</td>
+                                <td class="actions-cell">
+                                    <button onclick="downloadFile(${file.id})" class="btn btn-primary btn-sm">Download</button>
+                                    ${file.version_count > 1 ? `<button onclick="viewVersions(${file.id}, \`${file.original_filename.replace(/`/g, '\\`')}\`)" class="btn btn-secondary btn-sm">Versions</button>` : ''}
+                                    ${(ownerFlag && !isSharedView) ? `<button onclick="deleteFile(${file.id}, \`${file.original_filename.replace(/`/g, '\\`')}\`)" class="btn btn-danger btn-sm">Delete</button>` : ''}
+                                </td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+            `;
+        }
+
+        // Download file
+        function downloadFile(fileId) {
+            let url;
+            if (isSharedView) {
+                url = `${API_URL}/shared/files/${fileId}/download?token=${shareToken}`;
+            } else {
+                url = `${API_URL}/files/${fileId}/download`;
+            }
+
+            // Create temporary link and click it
+            const link = document.createElement('a');
+            link.href = url;
+            if (!isSharedView) {
+                // For authenticated downloads, we need to handle differently
+                fetch(url, {
+                    headers: { 'Authorization': `Bearer ${token}` }
+                })
+                .then(response => response.blob())
+                .then(blob => {
+                    const url = window.URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = '';
+                    a.click();
+                    window.URL.revokeObjectURL(url);
+                });
+            } else {
+                link.click();
+            }
+        }
+
+        // View versions
+        function viewVersions(fileId, filename) {
+            window.location.href = `versions.html?fileId=${fileId}&filename=${encodeURIComponent(filename)}&repoId=${repoId}${shareToken ? '&token=' + shareToken : ''}`;
+        }
+
+        // Delete file
+        async function deleteFile(fileId, filename) {
+            if (!confirm(`Are you sure you want to delete "${filename}"?`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/files/${fileId}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showMessage('File deleted successfully!', 'success');
+                    loadFiles();
+                    loadRepository();
+                } else {
+                    showMessage(data.message || 'Failed to delete file', 'error');
+                }
+            } catch (error) {
+                console.error('Delete file error:', error);
+                showMessage('Network error. Please try again.', 'error');
+            }
+        }
+
+        // Generate share link
+        async function generateShareLink() {
+            const generateBtn = document.getElementById('generateBtn');
+            generateBtn.disabled = true;
+            generateBtn.textContent = 'Generating...';
+
+            try {
+                const response = await fetch(`${API_URL}/repos/${repoId}/share`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    displayShareLink(data.data);
+                    showMessage(data.message, 'success');
+                } else {
+                    showMessage(data.message || 'Failed to generate share link', 'error');
+                    generateBtn.disabled = false;
+                    generateBtn.textContent = 'Generate Share Link';
+                }
+            } catch (error) {
+                console.error('Generate share link error:', error);
+                showMessage('Network error. Please try again.', 'error');
+                generateBtn.disabled = false;
+                generateBtn.textContent = 'Generate Share Link';
+            }
+        }
+
+        // Display share link
+        function displayShareLink(data) {
+            const container = document.getElementById('shareLinkContainer');
+            container.innerHTML = `
+                <div class="share-link-box">
+                    <p><strong>Share Link:</strong></p>
+                    <div class="share-link-input">
+                        <input type="text" id="shareLinkInput" value="${data.shareLink}" readonly>
+                        <button onclick="copyShareLink()" class="btn btn-secondary btn-sm">Copy</button>
+                    </div>
+                    <p class="share-info">Anyone with this link can view and download files from this repository.</p>
+                    <button onclick="disableShareLink()" class="btn btn-danger btn-sm">Disable Share Link</button>
+                </div>
+            `;
+        }
+
+        // Copy share link
+        function copyShareLink() {
+            const input = document.getElementById('shareLinkInput');
+            input.select();
+            document.execCommand('copy');
+            showMessage('Share link copied to clipboard!', 'success');
+        }
+
+        // Disable share link
+        async function disableShareLink() {
+            if (!confirm('Are you sure you want to disable the share link? The current link will no longer work.')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/repos/${repoId}/share`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Authorization': `Bearer ${token}`
+                    }
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showMessage('Share link disabled successfully!', 'success');
+                    const container = document.getElementById('shareLinkContainer');
+                    container.innerHTML = '<button onclick="generateShareLink()" class="btn btn-primary" id="generateBtn">Generate Share Link</button>';
+                } else {
+                    showMessage(data.message || 'Failed to disable share link', 'error');
+                }
+            } catch (error) {
+                console.error('Disable share link error:', error);
+                showMessage('Network error. Please try again.', 'error');
+            }
+        }
+
+        // Format file size
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+        }
+
+        // Edit repository
+        async function editRepository() {
+            if (!currentRepo) return;
+
+            const newName = prompt('Enter new repository name:', currentRepo.repo_name);
+            if (newName === null) return;
+
+            const newDescription = prompt('Enter new description:', currentRepo.description || '');
+            if (newDescription === null) return;
+
+            const newVisibility = confirm('Make this repository PUBLIC?\n\nClick OK for PUBLIC\nClick Cancel for PRIVATE') ? 'public' : 'private';
+
+            try {
+                const response = await fetch(`${API_URL}/repos/${repoId}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ 
+                        repo_name: newName.trim(), 
+                        description: newDescription.trim(), 
+                        visibility: newVisibility 
+                    })
+                });
+
+                const data = await response.json();
+
+                if (response.ok && data.success) {
+                    showMessage('Repository updated successfully!', 'success');
+                    setTimeout(() => {
+                        location.reload();
+                    }, 1000);
+                } else {
+                    showMessage(data.message || 'Failed to update repository', 'error');
+                }
+            } catch (error) {
+                console.error('Update repo error:', error);
+                showMessage('Network error. Please try again.', 'error');
+            }
+        }
+
+        // Logout
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                localStorage.removeItem('token');
+                localStorage.removeItem('user');
+                window.location.href = 'login.html';
+            }
+        }
+
+        // Show message
+        function showMessage(text, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.textContent = text;
+            messageDiv.className = `message ${type}`;
+            messageDiv.style.display = 'block';
+
+            setTimeout(() => {
+                messageDiv.style.display = 'none';
+            }, 5000);
+        }
+    </script>
+</body>
+</html>

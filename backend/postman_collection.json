@@ -1,0 +1,454 @@
+{
+  "info": {
+    "name": "Code Connect API",
+    "description": "Complete API collection for Code Connect - Mini GitHub Repository Hosting System",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "_exporter_id": "12345678"
+  },
+  "item": [
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "Register User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"john@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/register",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "register"]
+            },
+            "description": "Register a new user account"
+          },
+          "response": []
+        },
+        {
+          "name": "Login User",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"john@example.com\",\n  \"password\": \"password123\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/auth/login",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "login"]
+            },
+            "description": "Login with email and password. Returns JWT token."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Profile",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/auth/profile",
+              "host": ["{{baseUrl}}"],
+              "path": ["auth", "profile"]
+            },
+            "description": "Get current user profile (requires authentication)"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Repositories",
+      "item": [
+        {
+          "name": "Create Repository",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"repo_name\": \"my-awesome-project\",\n  \"description\": \"This is my awesome project\",\n  \"visibility\": \"private\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/repos",
+              "host": ["{{baseUrl}}"],
+              "path": ["repos"]
+            },
+            "description": "Create a new repository. Visibility can be 'public' or 'private'."
+          },
+          "response": []
+        },
+        {
+          "name": "Get My Repositories",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/repos",
+              "host": ["{{baseUrl}}"],
+              "path": ["repos"]
+            },
+            "description": "Get all repositories owned by the authenticated user"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Repository by ID",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/repos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["repos", "1"]
+            },
+            "description": "Get details of a specific repository"
+          },
+          "response": []
+        },
+        {
+          "name": "Update Repository",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"repo_name\": \"updated-project-name\",\n  \"description\": \"Updated description\",\n  \"visibility\": \"public\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/repos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["repos", "1"]
+            },
+            "description": "Update repository details (owner only)"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Repository",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/repos/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["repos", "1"]
+            },
+            "description": "Delete a repository (owner only). This will also delete all files."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Files",
+      "item": [
+        {
+          "name": "Upload File",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "/path/to/your/file.txt"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/repos/1/files/upload",
+              "host": ["{{baseUrl}}"],
+              "path": ["repos", "1", "files", "upload"]
+            },
+            "description": "Upload a file to a repository. Max size: 50MB. Uploading same filename creates a new version."
+          },
+          "response": []
+        },
+        {
+          "name": "Get Repository Files",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/repos/1/files",
+              "host": ["{{baseUrl}}"],
+              "path": ["repos", "1", "files"]
+            },
+            "description": "Get all files in a repository (latest versions only)"
+          },
+          "response": []
+        },
+        {
+          "name": "Download File",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/files/1/download",
+              "host": ["{{baseUrl}}"],
+              "path": ["files", "1", "download"]
+            },
+            "description": "Download a file by ID"
+          },
+          "response": []
+        },
+        {
+          "name": "Delete File",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/files/1",
+              "host": ["{{baseUrl}}"],
+              "path": ["files", "1"]
+            },
+            "description": "Delete a file (owner only)"
+          },
+          "response": []
+        },
+        {
+          "name": "Get File Versions",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/files/1/versions",
+              "host": ["{{baseUrl}}"],
+              "path": ["files", "1", "versions"]
+            },
+            "description": "Get all versions of a file"
+          },
+          "response": []
+        },
+        {
+          "name": "Download Specific Version",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/files/1/versions/2/download",
+              "host": ["{{baseUrl}}"],
+              "path": ["files", "1", "versions", "2", "download"]
+            },
+            "description": "Download a specific version of a file"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Share Links",
+      "item": [
+        {
+          "name": "Generate Share Link",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/repos/1/share",
+              "host": ["{{baseUrl}}"],
+              "path": ["repos", "1", "share"]
+            },
+            "description": "Generate a share link for a private repository (owner only)"
+          },
+          "response": []
+        },
+        {
+          "name": "Disable Share Link",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/repos/1/share",
+              "host": ["{{baseUrl}}"],
+              "path": ["repos", "1", "share"]
+            },
+            "description": "Disable share link for a repository (owner only)"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Shared Repository",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/shared/repos/1?token=your-share-token-here",
+              "host": ["{{baseUrl}}"],
+              "path": ["shared", "repos", "1"],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "your-share-token-here"
+                }
+              ]
+            },
+            "description": "Get repository details using share token (no authentication required)"
+          },
+          "response": []
+        },
+        {
+          "name": "Get Shared Repository Files",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/shared/repos/1/files?token=your-share-token-here",
+              "host": ["{{baseUrl}}"],
+              "path": ["shared", "repos", "1", "files"],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "your-share-token-here"
+                }
+              ]
+            },
+            "description": "Get files from a shared repository"
+          },
+          "response": []
+        },
+        {
+          "name": "Download Shared File",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/shared/files/1/download?token=your-share-token-here",
+              "host": ["{{baseUrl}}"],
+              "path": ["shared", "files", "1", "download"],
+              "query": [
+                {
+                  "key": "token",
+                  "value": "your-share-token-here"
+                }
+              ]
+            },
+            "description": "Download a file from a shared repository"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Health Check",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{baseUrl}}/health",
+          "host": ["{{baseUrl}}"],
+          "path": ["health"]
+        },
+        "description": "Check if API is running"
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5000/api",
+      "type": "string"
+    },
+    {
+      "key": "token",
+      "value": "your_jwt_token_here",
+      "type": "string"
+    }
+  ]
+}

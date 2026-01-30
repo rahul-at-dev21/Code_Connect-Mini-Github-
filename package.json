@@ -1,0 +1,26 @@
+{
+  "name": "code-connect",
+  "version": "1.0.0",
+  "description": "Mini GitHub-like repository hosting system",
+  "main": "index.js",
+  "scripts": {
+    "install-backend": "cd backend && npm install",
+    "backend": "cd backend && npm run dev",
+    "backend-start": "cd backend && npm start",
+    "setup": "npm run install-backend",
+    "dev": "npm run backend",
+    "start": "npm run backend-start"
+  },
+  "keywords": [
+    "github",
+    "repository",
+    "file-upload",
+    "nodejs",
+    "express",
+    "mysql"
+  ],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {},
+  "dependencies": {}
+}
